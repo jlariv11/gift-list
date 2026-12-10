@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gift List
 
-## Getting Started
+Gift List is a full-stack web application that makes creating, managing, and sharing wishlists simple. Users can share their lists with friends and family, who can mark items as purchased without revealing their purchases to the list owner. This helps prevent duplicate gifts while keeping the surprise intact.
 
-First, run the development server:
+**Live application:** [giftlist.dev](https://giftlist.dev)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+- Create, edit, delete, and share gift lists.
+- Add items with quantities, descriptions, images, and product links.
+- Track purchases without revealing them to the list owner.
+- Create lists with or without an account.
+- Manage lists and access permissions through authenticated accounts.
+- Access and edit anonymous lists through unique links.
+- Save shared lists to an account for easy access.
+
+## Technology Stack
+
+| Category | Technologies |
+| --- | --- |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Node.js, Express, TypeScript, REST APIs |
+| Database | PostgreSQL, Prisma ORM |
+| Authentication | Auth0, JWT |
+| Cloud Infrastructure | AWS Amplify, EC2, ECR, RDS, Application Load Balancer |
+| Containerization | Docker |
+| CI/CD | GitHub Actions |
+| Testing | Vitest |
+
+## Architecture
+
+Gift List uses a decoupled frontend and backend architecture. The Next.js frontend communicates with a containerized Express REST API, which manages application logic, authentication, authorization, and database interactions.
+
+```mermaid
+flowchart TD
+    User[User] --> Frontend[Next.js - AWS Amplify]
+    Frontend --> Auth[Auth0]
+    Frontend --> ALB[Application Load Balancer]
+    ALB --> Backend[Express API - Docker / AWS EC2]
+    Backend --> Database[PostgreSQL - AWS RDS]
+    Backend -. JWT validation .-> Auth
+    GitHub[GitHub Actions] --> ECR[AWS ECR]
+    ECR --> Backend
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Cloud Migration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Gift List was originally built using Next.js serverless API routes and deployed on Vercel. As the application evolved, the backend was migrated to a standalone Express REST API hosted on AWS.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The migration separated frontend and backend responsibilities, introduced containerized deployments, and provided greater control over the application's infrastructure, testing, and deployment workflows.
 
-## Learn More
+## Authentication and Security
 
-To learn more about Next.js, take a look at the following resources:
+- Auth0 provides user authentication and JWT-based API authorization.
+- Unique links allow anonymous users to create and manage lists without requiring an account.
+- Access controls protect authenticated lists and restrict unauthorized modifications.
+- Database transactions help maintain data consistency during related operations.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Testing and CI/CD
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The backend includes 120 automated tests written with Vitest and uses a dedicated PostgreSQL test environment.
 
-## Deploy on Vercel
+GitHub Actions supports automated CI/CD workflows, while Docker provides consistent backend deployments. Prisma manages the database schema and automated database migrations.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Goals
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Gift List was developed as an independent personal project to solve a practical problem while gaining hands-on experience with full-stack development, cloud infrastructure, API design, authentication, automated testing, and maintaining a live application.
+
+The project continues to evolve with a focus on usability, reliability, security, and maintainability.
+
