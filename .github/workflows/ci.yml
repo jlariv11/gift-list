@@ -55,15 +55,12 @@ jobs:
         run: npx prisma generate
 
       - name: Apply database migrations
-        run: npx prisma migrate deploy
+        run: npm run db:migrate
 
       - name: Verify environment variables
         run: |
           node -e "console.log('AUTH0_DOMAIN set:', !!process.env.AUTH0_DOMAIN)"
           node -e "console.log('AUTH0_AUDIENCE set:', !!process.env.AUTH0_AUDIENCE)"
-
-      - name: Run tests
-        run: npm test
 
       - name: Run tests
         run: npx vitest run
@@ -90,3 +87,57 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  deploy:
+    name: Deploy Backend to AWS Lambda
+    needs: [ backend, frontend ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    concurrency:
+      group: gift-list-backend-production
+      cancel-in-progress: false
+
+    env:
+      AWS_REGION: us-east-2
+      AWS_DEFAULT_REGION: us-east-2
+      AWS_PAGER: ""
+      ECR_REPOSITORY: gift-list-backend-lambda
+      LAMBDA_FUNCTION: gift-list-backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build, push and deploy
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ECR_REGISTRY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+
+          aws ecr get-login-password --region "$AWS_REGION" | \
+            docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --tag "$IMAGE_URI" \
+            --push \
+            ./backend
+
+          aws lambda update-function-code \
+            --function-name "$LAMBDA_FUNCTION" \
+            --image-uri "$IMAGE_URI" \
+            --query '{FunctionName:FunctionName,LastUpdateStatus:LastUpdateStatus}'
+
+          aws lambda wait function-updated \
+            --function-name "$LAMBDA_FUNCTION"
+
+          echo "Deployment successful!"
